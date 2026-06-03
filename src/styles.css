@@ -1,0 +1,545 @@
+/* ===========================================================================
+   FIELD INDEX — walkable gallery
+   紙のような壁 × インクの床 × バーミリオン1色。フォントは
+   Space Grotesk / Space Mono のみ。HUDは最小限。
+   =========================================================================== */
+
+:root {
+  --paper: #e7e2d6;
+  --ink: #17140f;
+  --ink-soft: rgba(231, 226, 214, 0.55);
+  --accent: #ff3b16;
+  --hair: rgba(231, 226, 214, 0.2);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: #100d09;
+  color: var(--paper);
+  font-family: 'Space Mono', monospace;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+}
+
+.stage canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* ----- HUD 全体（クリックは下の3Dへ通す） --------------------------------- */
+.hud {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+/* ===== ロック中の一人称UI ================================================= */
+.fp {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+
+.fp.is-on {
+  opacity: 1;
+}
+
+.crosshair {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border: 1px solid var(--paper);
+  border-radius: 50%;
+  mix-blend-mode: difference;
+}
+
+.crosshair::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2px;
+  height: 2px;
+  margin: -1px 0 0 -1px;
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+.fp-room {
+  position: absolute;
+  top: 36px;
+  left: 40px;
+  display: grid;
+  gap: 0.3em;
+}
+
+.fp-room-no {
+  font-size: 11px;
+  letter-spacing: 0.3em;
+  color: var(--accent);
+}
+
+.fp-room-name {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 600;
+  font-size: clamp(22px, 2.4vw, 34px);
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+
+.fp-room-sub {
+  font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--ink-soft);
+}
+
+.fp-dots {
+  position: absolute;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+}
+
+.fp-dot {
+  width: 22px;
+  height: 2px;
+  background: var(--hair);
+  transition: background 0.3s;
+}
+
+.fp-dot.is-here {
+  background: var(--accent);
+}
+
+.fp-hint {
+  position: absolute;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--ink-soft);
+}
+
+.fp-hint b {
+  color: var(--paper);
+  font-weight: 700;
+}
+
+/* ===== 入場 / 再入場 画面 ================================================= */
+.enter-screen {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(120% 100% at 50% 40%, rgba(16, 13, 9, 0.55), rgba(16, 13, 9, 0.86));
+  backdrop-filter: blur(2px);
+  animation: fade 0.5s ease;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.enter-inner {
+  width: min(640px, 86vw);
+  padding: 0 8px;
+  border-top: 1px solid var(--hair);
+  border-bottom: 1px solid var(--hair);
+  padding-block: clamp(28px, 5vh, 56px);
+}
+
+.enter-kicker {
+  font-size: 10px;
+  letter-spacing: 0.32em;
+  color: var(--ink-soft);
+}
+
+.enter-title {
+  margin-top: 0.5em;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 700;
+  font-size: clamp(44px, 8vw, 96px);
+  letter-spacing: -0.03em;
+  line-height: 0.9;
+  display: flex;
+  align-items: center;
+  gap: 0.12em;
+}
+
+.enter-dot {
+  color: var(--accent);
+  font-size: 0.36em;
+  transform: translateY(-0.3em);
+}
+
+.enter-lede {
+  margin-top: 0.8em;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: clamp(16px, 1.8vw, 20px);
+  line-height: 1.5;
+}
+
+.enter-lede .en {
+  display: inline-block;
+  margin-top: 0.4em;
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: var(--ink-soft);
+}
+
+.enter-rooms {
+  list-style: none;
+  margin-top: 1.8em;
+  display: grid;
+  gap: 0;
+}
+
+.enter-rooms li {
+  display: grid;
+  grid-template-columns: 3.4em 1fr auto;
+  grid-template-areas: 'no name concept' 'no sub concept';
+  align-items: baseline;
+  gap: 0.2em 1em;
+  padding: 0.85em 0;
+  border-top: 1px solid var(--hair);
+}
+
+.er-no {
+  grid-area: no;
+}
+
+.er-name {
+  grid-area: name;
+}
+
+.er-sub {
+  grid-area: sub;
+}
+
+.er-concept {
+  grid-area: concept;
+  align-self: center;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--tint, var(--accent));
+  text-align: right;
+}
+
+.enter-rooms li:last-child {
+  border-bottom: 1px solid var(--hair);
+}
+
+.er-no {
+  color: var(--accent);
+  font-size: 12px;
+  letter-spacing: 0.1em;
+}
+
+.er-name {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0.02em;
+}
+
+.er-sub {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--ink-soft);
+}
+
+.enter-btn {
+  margin-top: 2em;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 1em 1.8em;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  cursor: pointer;
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+
+.enter-btn:hover {
+  transform: translateX(4px);
+  background: #ff552f;
+}
+
+.enter-btn-arrow {
+  font-size: 0.8em;
+}
+
+.enter-controls {
+  margin-top: 1.4em;
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  color: var(--ink-soft);
+}
+
+.enter-note {
+  display: block;
+  margin-top: 0.5em;
+  letter-spacing: 0.06em;
+  opacity: 0.7;
+}
+
+/* ===== 3D内のプラカード / タグ（drei Html） =============================== */
+.placard {
+  width: 150px;
+  padding: 10px 12px;
+  background: rgba(16, 13, 9, 0.82);
+  border-left: 2px solid var(--accent);
+  color: var(--paper);
+  user-select: none;
+  pointer-events: none;
+}
+
+.placard-no {
+  font-size: 9px;
+  letter-spacing: 0.2em;
+  color: var(--accent);
+}
+
+.placard-name {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 600;
+  font-size: 15px;
+  margin: 2px 0 4px;
+}
+
+.placard-sub {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  color: var(--ink-soft);
+}
+
+.placard-metric {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--hair);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+
+.tag3d {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--paper);
+  background: var(--ink);
+  padding: 3px 7px;
+  white-space: nowrap;
+  transform: translateY(-50%);
+  user-select: none;
+  pointer-events: none;
+}
+
+/* ===== ミニマップ ========================================================= */
+.minimap {
+  position: absolute;
+  left: 36px;
+  bottom: 64px;
+  width: 116px;
+  user-select: none;
+}
+
+.mm-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 7px;
+}
+
+.mm-title {
+  font-size: 9px;
+  letter-spacing: 0.24em;
+  color: var(--paper);
+}
+
+.mm-scale {
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
+}
+
+.mm-grid {
+  position: relative;
+  border: 1px solid var(--hair);
+  background: rgba(8, 7, 5, 0.55);
+  backdrop-filter: blur(3px);
+  overflow: hidden;
+}
+
+.mm-cell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-left: 9px;
+  border-bottom: 1px solid rgba(231, 226, 214, 0.12);
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--tint) 26%, transparent), transparent 78%);
+  transition: background 0.4s ease;
+}
+
+.mm-cell:last-child {
+  border-bottom: none;
+}
+
+.mm-cell::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--tint);
+  opacity: 0.55;
+}
+
+.mm-cell.is-here {
+  background:
+    linear-gradient(90deg, color-mix(in srgb, var(--tint) 55%, transparent), transparent 85%);
+}
+
+.mm-cell.is-here::before {
+  opacity: 1;
+  box-shadow: 0 0 8px var(--tint);
+}
+
+.mm-cell-no {
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  color: var(--ink-soft);
+}
+
+.mm-cell-name {
+  font-family: 'Space Grotesk', sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.05;
+  color: var(--paper);
+}
+
+.mm-cell-en {
+  font-size: 7px;
+  letter-spacing: 0.22em;
+  color: var(--ink-soft);
+}
+
+.mm-door {
+  position: absolute;
+  left: 50%;
+  width: 16px;
+  height: 2px;
+  margin-left: -8px;
+  background: var(--accent);
+  box-shadow: 0 0 5px var(--accent);
+  transform: translateY(-1px);
+}
+
+.mm-marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  margin: -6px 0 0 -6px; /* マーカー中心をズレ補正（12px相当） */
+}
+
+.mm-dot {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 6px #fff;
+}
+
+.mm-wedge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 0;
+  height: 0;
+  margin: -13px 0 0 -6px;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-bottom: 13px solid rgba(255, 255, 255, 0.35);
+  transform-origin: 50% 100%;
+}
+
+.mm-foot {
+  margin-top: 7px;
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  color: var(--ink-soft);
+}
+
+/* ===== グレイン =========================================================== */
+.grain {
+  position: fixed;
+  inset: -50%;
+  width: 200%;
+  height: 200%;
+  pointer-events: none;
+  z-index: 30;
+  opacity: 0.045;
+  mix-blend-mode: overlay;
+  animation: grain 0.7s steps(2) infinite;
+}
+
+.grain svg {
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes grain {
+  0% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(-3%, 2%);
+  }
+  100% {
+    transform: translate(2%, -2%);
+  }
+}
